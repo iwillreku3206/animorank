@@ -59,6 +59,9 @@ AUTH_SECRET=your-auth-secret
 AUTH_GOOGLE_ID=your-google-oauth-client-id
 AUTH_GOOGLE_SECRET=your-google-oauth-client-secret
 
+# External addresses allowed to sign in besides teachers and @dlsu.edu.ph, comma-separated
+WHITELISTED_EMAILS=student@example.com,another@example.com
+
 # Judge0 base URL (no trailing slash)
 JUDGE0_BASE_URL=http://your-judge0-host:2358
 
@@ -94,6 +97,8 @@ npx zen migrate deploy
 ### 5. Add teachers
 
 Insert email addresses into the `TeacherList` table (model `TeacherList { email }`). On first sign-in, a user whose email matches a row is assigned the **teacher** role; everyone else becomes a **student**.
+
+Sign-in admits three groups: the addresses named in `WHITELISTED_EMAILS` (the way in for external users), addresses on the course's `@dlsu.edu.ph` domain, and teachers. Anyone else is refused at the Google callback, so no account is created for them. A whitelisted or domain address that is not on `TeacherList` signs in as a **student**.
 
 ## Development
 
