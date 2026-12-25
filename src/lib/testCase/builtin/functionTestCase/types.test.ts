@@ -73,4 +73,76 @@ describe('extension data', () => {
     expect(Object.keys(serialized.functions as Record<string, unknown>)).toEqual(['legacy-id']);
     expect((serialized.functions as Record<string, { name: string }>)['legacy-id'].name).toBe('add');
   });
+
+  it('defaults missing parameter directions to in and round-trips directions', async () => {
+    const intType = { type: 'int', options: { size: 32, signed: null } };
+    const make = (extensionData: unknown) =>
+      new Problem({
+        id: 'problem-1',
+        name: 'Test problem',
+        description: '',
+        starter_code: '',
+        visible: false,
+        uses_slots: false,
+        language: 'c',
+        difficulty_id: null,
+        subject_id: null,
+        extension_data: extensionData
+      } as unknown as ProblemModel);
+
+    const stored = {
+      builtin_testCase_function: {
+        functions: {
+          add: {
+            name: 'add',
+            parameters: [
+              { name: 'a', type: intType },
+              { name: 'b', type: intType, direction: 'out' },
+              { name: 'c', type: intType, direction: 'inout' }
+            ],
+            returnType: [intType]
+          }
+        }
+      }
+    };
+
+    const parsed = await parseExtensionData(make(stored));
+    expect(parsed.functions.add.parameters.map((p) => p.direction)).toEqual(['in', 'out', 'inout']);
+
+    const serialized = serializeExtensionData(parsed);
+    const serializedFunctions = serialized.functions as Record<string, { parameters: { direction: string }[] }>;
+    expect(serializedFunctions.add.parameters.map((p) => p.direction)).toEqual(['in', 'out', 'inout']);
+
+    const reparsed = await parseExtensionData(make({ builtin_testCase_function: serialized }));
+    expect(reparsed.functions.add.parameters.map((p) => p.direction)).toEqual(['in', 'out', 'inout']);
+  });
+
+  it('defaults unnamed parameters to param{index}', async () => {
+    const intType = { type: 'int', options: { size: 32, signed: null } };
+    const problem = new Problem({
+      id: 'problem-1',
+      name: 'Test problem',
+      description: '',
+      starter_code: '',
+      visible: false,
+      uses_slots: false,
+      language: 'c',
+      difficulty_id: null,
+      subject_id: null,
+      extension_data: {
+        builtin_testCase_function: {
+          functions: {
+            f: {
+              name: 'f',
+              parameters: [{ type: intType }, { name: '', type: intType }, { name: 'keep', type: intType }],
+              returnType: [intType]
+            }
+          }
+        }
+      }
+    } as unknown as ProblemModel);
+
+    const parsed = await parseExtensionData(problem);
+    expect(parsed.functions.f.parameters.map((p) => p.name)).toEqual(['param0', 'param1', 'keep']);
+  });
 });

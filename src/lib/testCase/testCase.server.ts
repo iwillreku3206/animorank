@@ -1,7 +1,6 @@
 import type { CodeExecutor } from '$lib/executor';
 import type { Language } from '$lib/language';
 import type { Problem } from '$lib/problem';
-import { ServerRegistryProvider } from '$lib/registry/server';
 import type { TestCaseLanguage } from './testCaseLanguage.server';
 import { toJsonValue, type IntoJsonValue } from '$lib/types/utils';
 import { db } from '$lib/zenstack';
@@ -76,6 +75,10 @@ export abstract class ServerTestCase<Data extends IntoJsonValue = any, RunInfo e
   public async run(language: Language, executor: CodeExecutor, state: IntoJsonValue): Promise<TestCaseResult<RunInfo>> {
     try {
       const languageRegistryClass = (this.constructor as typeof ServerTestCase).languageRegistryClass;
+      // Imported lazily: the server registry imports this module's concrete
+      // test-case subclasses, so a static import here forms a load-order cycle
+      // that leaves `ServerTestCase` undefined while those classes evaluate.
+      const { ServerRegistryProvider } = await import('$lib/registry/server');
       const languageRegistry = ServerRegistryProvider.instance().getRegistry(languageRegistryClass);
       const testCaseLanguage = await languageRegistry.getInstance(language.id, this);
       return await (testCaseLanguage as TestCaseLanguage<ServerTestCase<Data, RunInfo>>).execute(executor, state);

@@ -1,0 +1,9 @@
+{
+  "id": "function-tester",
+  "manifestVersion": "0",
+  "name": "Function Tester",
+  "author": "AnimoRank",
+  "version": "1.0.0",
+  "description": "Lets students enter their own function test: select a function, fill its in and inout parameters, and see its inout and out values.",
+  "category": ["function-tests"]
+}

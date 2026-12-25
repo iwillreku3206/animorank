@@ -36,10 +36,11 @@ export async function loadExtensionData(problem: Problem): Promise<FunctionTestC
       name: fn.name,
       symbol: fn.symbol ?? '',
       parameters: await Promise.all(
-        fn.parameters.map(async (p) => ({
+        fn.parameters.map(async (p, index) => ({
           id: p.id,
-          name: p.name ?? '',
-          type: p.type ? await typeRegistry.from(p.type) : null
+          name: p.name || `param${index}`,
+          type: p.type ? await typeRegistry.from(p.type) : null,
+          direction: p.direction
         }))
       ),
       returnType: await Promise.all(fn.returnType.map(async (t) => (t ? await typeRegistry.from(t) : null)))

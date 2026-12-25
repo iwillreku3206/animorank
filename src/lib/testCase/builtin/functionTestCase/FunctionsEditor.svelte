@@ -6,8 +6,12 @@
   import TypeEditor from './TypeEditor.svelte';
   import TextInput from '$lib/components/ui/inputs/TextInput.svelte';
   import Button from '$lib/components/ui/buttons/Button.svelte';
+  import Select from '$lib/components/ui/selects/Select.svelte';
   import { GlobalRegistryProvider } from '$lib/registry/global';
   import { TypeRegistry } from './typeRegistry';
+
+  const DIRECTION_HELP =
+    'in: caller supplies a value; out: the function writes a value for the caller; inout: caller supplies a value and the function writes it back. Defaults to in.';
 
   const context = getProblemEditorContext();
   const data = $derived(context.functionData);
@@ -26,7 +30,15 @@
     // extension_data crashed test-case hydration (the constructor and
     // selectFunction used to deref `type!`). The author changes it via the
     // TypeEditor dropdown, which never clears back to null.
-    fn.parameters = [...(fn.parameters ?? []), { id: crypto.randomUUID(), name: '', type: Integer.create() }];
+    fn.parameters = [
+      ...(fn.parameters ?? []),
+      {
+        id: crypto.randomUUID(),
+        name: `param${fn.parameters?.length ?? 0}`,
+        type: Integer.create(),
+        direction: 'in'
+      }
+    ];
   }
 
   function removeParameter(fn: FuncDef, index: number) {
@@ -104,6 +116,28 @@
                 bind:type={fn.parameters[i].type}
                 {availableTypes}
               />
+              <label class="flex items-center gap-1 text-xs text-base-content/70 whitespace-nowrap">
+                <span class="group relative inline-flex cursor-help items-center">
+                  Direction
+                  <span
+                    id={`direction-help-${i}`}
+                    role="tooltip"
+                    class="pointer-events-none absolute right-0 bottom-full z-50 mb-2 hidden w-72 rounded-md bg-neutral px-2.5 py-2 text-left text-xs whitespace-normal text-neutral-content shadow-lg group-hover:block"
+                  >
+                    {DIRECTION_HELP}
+                  </span>
+                </span>
+                <Select
+                  class="select-xs select-bordered"
+                  aria-label={`Direction for ${param.name || `param${i}`}`}
+                  aria-describedby={`direction-help-${i}`}
+                  bind:value={param.direction}
+                >
+                  <option value="in">in</option>
+                  <option value="out">out</option>
+                  <option value="inout">inout</option>
+                </Select>
+              </label>
               <Button
                 class="btn-xs btn-ghost btn-square text-error"
                 onclick={() => removeParameter(fn, i)}

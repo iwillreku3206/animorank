@@ -11,7 +11,7 @@ import { stripMain, CFunctionTestCase } from './languages/c/c';
 import { Pointer } from './types/pointer';
 import { TypeValue } from './typeValue.svelte';
 import { parseExtensionData } from './types';
-import { validateFunctionTestCaseKeys } from './types.server';
+import { loadExtensionData, validateFunctionTestCaseKeys } from './types.server';
 import { TypeRegistry } from './typeRegistry';
 import { CLanguage } from '$lib/language/c';
 import { ServerRegistryProvider } from '$lib/registry/server';
@@ -787,6 +787,33 @@ describe('CFunctionTestCase execute', () => {
   });
 });
 
+describe('loadExtensionData', () => {
+  it('defaults missing parameter directions to in and keeps stored directions', async () => {
+    const intType = { type: 'int', options: { size: 32, signed: null } };
+    const problem = new Problem({
+      ...problemModel,
+      extension_data: {
+        builtin_testCase_function: {
+          functions: {
+            fn1: {
+              name: 'add',
+              parameters: [
+                { name: 'a', type: intType },
+                { name: 'b', type: intType, direction: 'out' },
+                { name: 'c', type: intType, direction: 'inout' }
+              ],
+              returnType: [intType]
+            }
+          }
+        }
+      }
+    } as unknown as ProblemModel);
+
+    const data = await loadExtensionData(problem);
+    expect(data.functions.fn1.parameters.map((p) => p.direction)).toEqual(['in', 'out', 'inout']);
+  });
+});
+
 describe('validateFunctionTestCaseKeys', () => {
   const problem = new Problem(problemModel);
   const makeModel = (overrides: Partial<ProblemTestCase> = {}) =>
@@ -1173,7 +1200,11 @@ describe('syncParameters matches stored values by stable id (M8)', () => {
   });
 
   it('is a no-op when nothing changed', async () => {
-    const testCase = await makeTestCase([intValue('a', '1'), intValue('b', '2'), intValue('c', '3')]);
+    const testCase = await makeTestCase([
+      { ...intValue('a', '1'), name: 'param0' },
+      { ...intValue('b', '2'), name: 'param1' },
+      { ...intValue('c', '3'), name: 'param2' }
+    ]);
     const before = testCase.data.parameters;
 
     await testCase.syncParameters(await parseExtensionData(makeProblem([intParam('a'), intParam('b'), intParam('c')])));

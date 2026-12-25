@@ -8,6 +8,18 @@ import { TypeRegistry } from './typeRegistry';
 import type { JsonObject } from '@zenstackhq/orm';
 
 /**
+ * @description Direction of a function parameter: whether the caller supplies
+ * it (`in`), the function writes it (`out`), or both (`inout`). Missing
+ * stored values default to `in` for legacy data.
+ */
+export const ParameterDirectionSchema = z.enum(['in', 'out', 'inout']).default('in');
+
+/**
+ * @description Direction of a function parameter: `in`, `out`, or `inout`.
+ */
+export type ParameterDirection = z.infer<typeof ParameterDirectionSchema>;
+
+/**
  * @description Defines a function parameter
  */
 type Parameter = {
@@ -28,6 +40,13 @@ type Parameter = {
    * @description Type of the parameter
    */
   type: Type | null;
+
+  /**
+   * @description Direction of the parameter: `in` means the caller supplies
+   * input, `out` means the function writes output, `inout` means both.
+   * Defaults to `in` for legacy data.
+   */
+  direction: ParameterDirection;
 };
 
 export const ParameterSchema = z.object({
@@ -37,7 +56,8 @@ export const ParameterSchema = z.object({
     .nullable()
     .transform((str) => str ?? undefined)
     .optional(),
-  type: TypeSchema.nullable()
+  type: TypeSchema.nullable(),
+  direction: ParameterDirectionSchema
 });
 
 /**
@@ -56,7 +76,7 @@ export type Function = {
   symbol: string;
 
   /**
-   * @description Function input parameters
+   * @description Function parameters
    */
   parameters: Parameter[];
 
@@ -179,10 +199,11 @@ export async function parseExtensionData(problem: Problem): Promise<FunctionTest
       name: fn.name,
       symbol: fn.symbol ?? '',
       parameters: await Promise.all(
-        fn.parameters.map(async (p) => ({
+        fn.parameters.map(async (p, index) => ({
           id: p.id,
-          name: p.name ?? '',
-          type: p.type ? await typeRegistry.from(p.type) : null
+          name: p.name || `param${index}`,
+          type: p.type ? await typeRegistry.from(p.type) : null,
+          direction: p.direction
         }))
       ),
       returnType: await Promise.all(fn.returnType.map(async (t) => (t ? await typeRegistry.from(t) : null)))
@@ -203,7 +224,8 @@ export function serializeExtensionData(data: FunctionTestCaseProblemData): JsonO
           parameters: fn.parameters.map((p) => ({
             ...(p.id ? { id: p.id } : {}),
             ...(p.name ? { name: p.name } : {}),
-            type: p.type ? (p.type.toJSON() as JsonObject) : null
+            type: p.type ? (p.type.toJSON() as JsonObject) : null,
+            direction: p.direction
           })),
           returnType: fn.returnType.map((t) => (t ? (t.toJSON() as JsonObject) : null))
         }
